@@ -1,0 +1,3 @@
+# Plain website: nothing to build, serve the files as they are.
+[build]
+  publish = "."
