@@ -57,7 +57,8 @@ World.buildSky = function () {
   const m = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), this.skyMat); this.scene.add(m);
 };
 
-World.setTime = function (k) {
+World.setTime = function (k, pitch = 'normal') {
+  const S = PITCH[pitch] || PITCH.normal; this.pitchMat.map = this.pitchTex(PITCH[pitch] ? pitch : 'normal'); this.grassMat.color.set(S.tint).convertSRGBToLinear();
   const night = this.night = k === 'night', u = this.skyMat.uniforms;
   u.a.value.set(night ? '#070a1c' : '#2f7fd0'); u.b.value.set(night ? '#141a38' : '#7db8ea'); u.c.value.set(night ? '#33304e' : '#e4eef2');
   this.scene.fog = new THREE.Fog(lin(night ? '#1a1c36' : '#cfe2ee'), 110, 420);
@@ -69,8 +70,40 @@ World.setTime = function (k) {
   this.lampMat.color.copy(lin(night ? '#ffffff' : '#b9c0c4'));
   this.ball.material.color.copy(lin(night ? '#ffffff' : '#c3161f'));
   this.ball.material.emissive.copy(lin(night ? '#666666' : '#3a0205'));
+  if (pitch === 'cloudy') { // low cloud: grey sky, soft shadows
+    u.a.value.set(night ? '#15171f' : '#8794a0'); u.b.value.set(night ? '#20232d' : '#a9b3bb'); u.c.value.set(night ? '#32343d' : '#c9ced1'); this.scene.fog = new THREE.Fog(lin(night ? '#24262e' : '#c0c8cc'), 90, 380);
+    if (!night) { this.sun.intensity = 1.25; this.sun.color.copy(lin('#e6ebf0')); this.hemi.intensity = 1.35; this.hemi.color.copy(lin('#dfe6ec')); }
+  }
 };
 
+// how each pitch looks, and what it does to the ball
+// swing/seam/spin: sideways movement, e: bounce, v: pace through the air, v2: pace kept off the pitch, vary: uneven bounce, roll: drag of the outfield
+const PITCH = {
+  normal: { n: 'Normal', col: ['#b89c68', '#cdb07a', '#ab8d58'], grass: 0, cracks: 34, dust: 0, tint: '#ffffff', swing: 1, seam: 0, spin: 1, e: 1, v: 1, v2: 1, vary: 0, roll: 1 },
+  green: { n: 'Green', col: ['#86985a', '#9fae6c', '#7f9152'], grass: 5200, cracks: 6, dust: 0, tint: '#d2f5c4', swing: 1.1, seam: 1.25, spin: .7, e: 1.07, v: 1, v2: 1, vary: .04, roll: 1.25, t: 'The ball darts sideways off the grass. Good for fast bowlers.' },
+  cloudy: { n: 'Cloudy', col: ['#a08c62', '#b59f70', '#98824f'], grass: 900, cracks: 20, dust: 0, tint: '#c6d6cc', swing: 1.75, seam: .45, spin: .9, e: 1, v: 1, v2: .98, vary: 0, roll: 1.15, t: 'The ball swings a lot through the air.' },
+  dry: { n: 'Dry', col: ['#c3a273', '#d9bd8b', '#b99763'], grass: 0, cracks: 130, dust: 46, tint: '#f3e6a2', swing: .7, seam: .25, spin: 1.55, e: .9, v: .97, v2: .9, vary: .16, roll: .85, t: 'Big spin and uneven bounce. Good for spinners.' },
+  fast: { n: 'Fast', col: ['#cdb88c', '#e0cda2', '#c4ad7e'], grass: 500, cracks: 8, dust: 0, tint: '#eefbe4', swing: 1, seam: .4, spin: .85, e: 1.24, v: 1.09, v2: 1.04, vary: .03, roll: .8, t: 'Extra pace and steep bounce. The ball races away too.' }
+};
+World.pitchTex = function (k) {
+  const S = PITCH[k] || PITCH.normal, cache = this.ptex || (this.ptex = {}); if (cache[k]) return cache[k];
+  return cache[k] = canvasTex(512, 2048, (c, w, h) => {
+    const X = v => (v + 1.9) / 3.8 * w, Y = z => (z + 12) / 24 * h;
+    const gr = c.createLinearGradient(0, 0, w, 0); S.col.forEach((v, i) => gr.addColorStop(i / 2, v));
+    c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) { c.fillStyle = Math.random() < .5 ? 'rgba(110,82,40,.13)' : 'rgba(255,244,210,.15)'; c.fillRect(rnd(w), rnd(h), rnd(1, 4), rnd(3, 26)); }
+    c.strokeStyle = 'rgba(80,55,25,.35)'; c.lineWidth = S.cracks > 60 ? 2 : 1; for (let i = 0; i < S.cracks; i++) { c.beginPath(); let x = rnd(w), y = rnd(h); c.moveTo(x, y); for (let j = 0; j < 5; j++) c.lineTo(x += rnd(-22, 22), y += rnd(-22, 22)); c.stroke(); }
+    for (let i = 0; i < S.grass; i++) { c.fillStyle = Math.random() < .5 ? 'rgba(62,120,40,.3)' : 'rgba(110,165,70,.28)'; c.fillRect(rnd(w), rnd(h), rnd(1, 4), rnd(4, 30)); }
+    for (let i = 0; i < S.dust; i++) { c.fillStyle = 'rgba(240,218,170,.16)'; c.beginPath(); c.ellipse(rnd(w), rnd(h), rnd(14, 46), rnd(20, 80), 0, 0, 7); c.fill(); }
+    c.fillStyle = 'rgba(95,65,30,.28)'; for (const z of [-8.2, 8.2]) for (let i = 0; i < 60; i++) { c.beginPath(); c.ellipse(X(gauss() * .35), Y(z + gauss() * .5), 7, 14, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#fff'; const L = .055 / 24 * h;
+    for (const e of [-1, 1]) {
+      c.fillRect(X(-1.83), Y(e * CREASE) - L / 2, X(1.83) - X(-1.83), L);
+      c.fillRect(X(-1.32), Y(e * STUMP) - L / 2, X(1.32) - X(-1.32), L);
+      for (const x of [-1.32, 1.32]) c.fillRect(X(x) - 4, Math.min(Y(e * CREASE), Y(e * 11.4)), 8, Math.abs(Y(CREASE) - Y(11.4)));
+    }
+  });
+};
 World.buildGround = function () {
   const s = this.scene;
   const noise = canvasTex(256, 256, (c, w, h) => {
@@ -94,24 +127,10 @@ World.buildGround = function () {
     sh.uniforms.nz = { value: noise };
     sh.fragmentShader = 'uniform sampler2D nz;\n' + sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n float n1=texture2D(nz,vUv*90.).r,n2=texture2D(nz,vUv*13.).r; diffuseColor.rgb*=.52+.5*n1+.24*n2;');
-  };
+  }; this.grassMat = mat;
   const g = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat); g.rotation.x = -PI / 2; g.receiveShadow = true; s.add(g);
 
-  const pm = canvasTex(512, 2048, (c, w, h) => {
-    const X = v => (v + 1.9) / 3.8 * w, Y = z => (z + 12) / 24 * h;
-    const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#b89c68'); gr.addColorStop(.5, '#cdb07a'); gr.addColorStop(1, '#ab8d58');
-    c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) { c.fillStyle = Math.random() < .5 ? 'rgba(110,82,40,.13)' : 'rgba(255,244,210,.15)'; c.fillRect(rnd(w), rnd(h), rnd(1, 4), rnd(3, 26)); }
-    c.strokeStyle = 'rgba(80,55,25,.35)'; for (let i = 0; i < 34; i++) { c.beginPath(); let x = rnd(w), y = rnd(h); c.moveTo(x, y); for (let j = 0; j < 5; j++) c.lineTo(x += rnd(-22, 22), y += rnd(-22, 22)); c.stroke(); }
-    c.fillStyle = 'rgba(95,65,30,.28)'; for (const z of [-8.2, 8.2]) for (let i = 0; i < 60; i++) { c.beginPath(); c.ellipse(X(gauss() * .35), Y(z + gauss() * .5), 7, 14, 0, 0, 7); c.fill(); }
-    c.fillStyle = '#fff'; const L = .055 / 24 * h;
-    for (const e of [-1, 1]) {
-      c.fillRect(X(-1.83), Y(e * CREASE) - L / 2, X(1.83) - X(-1.83), L);
-      c.fillRect(X(-1.32), Y(e * STUMP) - L / 2, X(1.32) - X(-1.32), L);
-      for (const x of [-1.32, 1.32]) c.fillRect(X(x) - 4, Math.min(Y(e * CREASE), Y(e * 11.4)), 8, Math.abs(Y(CREASE) - Y(11.4)));
-    }
-  });
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 24), new THREE.MeshLambertMaterial({ map: pm, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 24), this.pitchMat = new THREE.MeshLambertMaterial({ map: this.pitchTex('normal'), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   p.rotation.x = -PI / 2; p.position.y = .008; p.receiveShadow = true; s.add(p);
 
   const rope = new THREE.Mesh(new THREE.TorusGeometry(R, .16, 8, 140), new THREE.MeshLambertMaterial({ color: 0xffffff }));

@@ -71,7 +71,7 @@ const Match = {
 };
 
 // Chase challenges: runs needed, balls, wickets left, difficulty
-const CHASES = [[6, 6, 5, 0], [10, 6, 5, 0], [14, 9, 4, 0], [12, 6, 3, 0], [18, 12, 4, 1], [15, 6, 3, 1], [24, 12, 3, 1], [18, 6, 2, 1], [30, 15, 3, 2], [20, 6, 2, 2], [36, 15, 2, 2], [30, 6, 1, 2]];
+const CHASES = [[5, 6, 5, 0], [8, 6, 5, 0], [12, 9, 4, 0], [10, 6, 3, 0], [16, 12, 4, 1], [12, 6, 3, 1], [20, 12, 3, 1], [14, 6, 2, 1], [24, 15, 3, 2], [16, 6, 2, 2], [28, 15, 2, 2], [22, 6, 1, 2]];
 const TROPHIES = [
   ['win', 'First win', 'Win a match', r => r.wins >= 1], ['fifty', 'Half-century', 'Score 50 with one batter', r => r.top >= 50], ['six10', 'Big hitter', 'Hit 10 sixes in total', r => r.six >= 10], ['six50', 'Roof raiser', 'Hit 50 sixes in total', r => r.six >= 50],
   ['three', 'Hat-trick of sixes', 'Hit three sixes in a row', r => r.row6 >= 3], ['wk10', 'Stump hunter', 'Take 10 wickets in total', r => r.wk >= 10], ['wk50', 'Demon bowler', 'Take 50 wickets in total', r => r.wk >= 50], ['hat', 'Hat-trick', 'Take three wickets in a row', r => r.rowW >= 3],

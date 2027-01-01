@@ -85,6 +85,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 @media(max-height:520px){#banner{top:44%}.lst{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}#over{top:calc(var(--t) + 74px)}#bug.ch+#over{top:calc(var(--t) + 102px)}#say{top:calc(var(--t) + 8px);left:68%;max-width:28%;font-size:16px}#kinds{bottom:calc(var(--b) + 4px);padding:0 235px 0 145px}#meter{bottom:calc(var(--b) + 110px)}#stick{width:112px;height:112px}#radar{width:96px;height:96px;top:calc(var(--t) + 52px)}#cam{top:calc(var(--t) + 156px)}#kinds.strip{padding:0 6px;left:150px;right:300px}}
 @media(max-width:420px){.pads{gap:7px}.pads button{width:74px;height:74px;font-size:18px}.pads .big{width:88px;height:88px}.pads .sm{width:58px;height:58px;font-size:15px}#stick{width:116px;height:116px}}
 @media(prefers-reduced-motion:reduce){#banner.on,#tim.on{animation-timing-function:steps(1)}#coin.spin{animation:none}}
+#fmap{display:block;width:min(100%,46vh,430px);margin:8px auto 0;touch-action:none;cursor:grab}#fmap .ft{fill:#fff;font-size:13px;font-weight:700;text-anchor:middle}#fmap .dk{fill:var(--ink)}#fmsg{min-height:2.6em}.cta.four button{flex:1 1 60px;padding:4px}
+@media(max-width:899px){#wrap.menu{align-content:end}#wrap.menu #logo{position:static;font-size:44px;margin:0 0 10px;justify-self:start}#wrap.menu #logo br{display:none}#wrap.menu #sheet{margin:0 auto}}
 </style></head><body>
 <canvas id="view" aria-label="Cricket match"></canvas>
 <div id="hud" hidden>
@@ -101,7 +103,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
   <div id="rtag" hidden>Replay</div><button id="rep" hidden>Skip replay</button>
   <div id="ctl"><div id="stick" data-t="Aim"><div id="knob"></div></div><div class="pads" id="pads"></div></div>
 </div>
-<div id="wrap" hidden><h1 id="logo">Big Six<br>Cricket</h1><div id="sheet"></div></div>
+<div id="wrap" hidden><h1 id="logo">Big Six <br>Cricket</h1><div id="sheet"></div></div>
 <div id="toast" role="status"></div>
 <div id="load">Opening the gates…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

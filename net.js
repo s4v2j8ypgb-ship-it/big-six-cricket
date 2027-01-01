@@ -18,7 +18,7 @@ const Net = {
   // ---- finding a player
   enter() { this.state = 'open'; this.put({ v: 1, nick: opt.nick || '', team: opt.me, busy: false, ask: null, yes: null, no: null, x: null }); },
   exit() { if (this.state === 'open' || this.state === 'asking') { this.state = 'idle'; this.put({ v: null, ask: null, yes: null, no: null }); } },
-  ask(peer) { this.state = 'asking'; this.cfg = { to: peer, code: 'm' + Math.random().toString(36).slice(2, 12), overs: opt.overs, time: opt.time, bat: Math.random() < .5, team: opt.me }; this.put({ ask: this.cfg, yes: null }); showOnline(); },
+  ask(peer) { this.state = 'asking'; this.cfg = { to: peer, code: 'm' + Math.random().toString(36).slice(2, 12), overs: opt.overs, time: opt.time, pitch: pickPitch(opt.pitch), bat: Math.random() < .5, team: opt.me }; this.put({ ask: this.cfg, yes: null }); showOnline(); },
   cancel() { this.state = 'open'; this.cfg = null; this.put({ ask: null }); showOnline(); },
   lobby() {
     if (this.state === 'asking') {
@@ -29,14 +29,14 @@ const Net = {
     } else if (this.state === 'open') { const a = this.asked(); if ((a && a.peer) !== this.shown) { this.shown = a && a.peer; if ($('online')) showOnline(); } else if ($('online')) lobbyList(); }
   },
   asked() { const me = this.me(); return me && this.others().find(p => { const a = p.presence.ask; return a && a.to === me && typeof a.code === 'string' && /^m[a-z0-9]{4,12}$/.test(a.code) && a.code !== this.nope; }); },
-  accept() { const p = this.asked(); if (!p) return showOnline(); const a = p.presence.ask, ta = Math.floor(num(a.team, 0, 7)); this.put({ yes: { code: a.code, team: opt.me } }); this.begin(p.peer, { code: a.code, overs: [1, 2, 5, 10].includes(a.overs) ? a.overs : 2, time: a.time === 'night' ? 'night' : 'day' }, opt.me === ta ? (ta + 1) % 8 : opt.me, ta, !a.bat); },
+  accept() { const p = this.asked(); if (!p) return showOnline(); const a = p.presence.ask, ta = Math.floor(num(a.team, 0, 7)); this.put({ yes: { code: a.code, team: opt.me } }); this.begin(p.peer, { code: a.code, overs: [1, 2, 5, 10].includes(a.overs) ? a.overs : 2, time: a.time === 'night' ? 'night' : 'day', pitch: PITCHES.includes(a.pitch) ? a.pitch : 'green' }, opt.me === ta ? (ta + 1) % 8 : opt.me, ta, !a.bat); },
   refuse() { const p = this.asked(); if (p) { this.nope = p.presence.ask.code; this.put({ no: this.nope }); } this.shown = null; showOnline(); },
   // ---- the match
   async begin(peer, c, mine, theirs, bat) {
     this.state = 'match'; this.opp = peer; this.out = []; this.n = this.seen = 0; this.box = []; this.gone = 0; this.bye = false; const p = this.others().find(p => p.peer === peer); this.name = (p && nick(p.presence.nick)) || TEAMS[theirs].n; const tk = this.tk = {};
     let ch = null; try { ch = await this.room.join(c.code); } catch (e) { } if (this.tk !== tk) { if (ch) ch.leave().catch(() => { }); return; }
     this.ch = ch || this.room; this.own = !!ch; const hear = () => this.hear(); this.off = this.ch.onPeers(hear); this.put({ busy: true, ask: null }); this.push(); this.hear();
-    startMatch({ me: mine, opp: theirs, overs: c.overs, diff: 1, time: c.time, meBats: bat, mode: 'net', net: true }); banner(bat ? 'You bat first' : 'You bowl first', `Against ${this.name}`, TEAMS[mine].c);
+    startMatch({ me: mine, opp: theirs, overs: c.overs, diff: 1, time: c.time, pitch: c.pitch, meBats: bat, mode: 'net', net: true }); banner(bat ? 'You bat first' : 'You bowl first', `Against ${this.name}`, TEAMS[mine].c);
   },
   send(k, d = {}) { if (this.state !== 'match') return; this.out.push({ i: ++this.n, k, d }); this.push(); },
   push() { if (this.ch) this.ch.presence({ x: { to: this.opp, o: this.out.slice(0, 8), a: this.seen } }).catch(() => { }); },
@@ -61,7 +61,7 @@ const Net = {
     if (k === 'bye') { this.bye = M.stage !== 'end'; return true; }
     if (k === 'bw' || k === 'start') { if (ph === 'replay') { endReplay(); return false; } if (M.stage === 'break' && ph === 'idle') { ACT.inn2(); return false; } }
     if (k === 'bw') { if (!(bat && ph === 'idle' && M.needBowler)) return false; setBowler(Math.floor(num(d.i, 5, 10, 5))); setupBall(); return true; }
-    if (k === 'start') { if (!(bat && ph === 'ready')) return false; g.field = Math.floor(num(d.f, 0, 2)); positionAll(); startRun(); return true; }
+    if (k === 'start') { if (!(bat && ph === 'ready')) return false; g.field = Math.floor(num(d.f, 0, 2)); g.netF = goodField(d.p); positionAll(); startRun(); return true; }
     if (k === 'bowl') { if (ph !== 'runup') return false; const ks = kindsFor(); g.plan = { kind: ks.includes(d.kind) ? d.kind : ks[0], x: num(d.x, -1.6, 1.8), z: num(d.z, .5, 8.7, 4), q: num(d.q, 0, 1), r: num(d.r, 0, 1), nb: d.nb === true, hot: d.hot === true }; return true; }
     if (k === 'hit') { if (ph !== 'delivery') return false; g.hit = d; return true; }
     if (k === 'run') { if (ph === 'play') { if (d.dir === -1) { if (g.run.on) g.run.dir = -1; g.run.want = 0; } else if (g.run.on && g.run.dir < 0) g.run.dir = 1; else g.run.want++; } return ph !== 'delivery'; }
